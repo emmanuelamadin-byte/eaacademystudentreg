@@ -1243,11 +1243,22 @@ export async function dispatch(
         .collection("sessions")
         .doc(result.id)
         .update({ roomName });
+      const rawAppBase =
+        process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+        process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+        "https://student.cleanbrandagency.com";
+      const safeHttpsBase = rawAppBase.startsWith("https://")
+        ? rawAppBase.replace(/\/+$/, "")
+        : "https://student.cleanbrandagency.com";
+      const nativeMeetingUrl = `${safeHttpsBase}/app/live/${result.id}`;
       await db()
         .collection("sessionLinks")
         .doc(result.id)
-        .set({ url: url || "", recordingUrl: recordingUrl || "" });
-      return { ...result, roomName };
+        .set({
+          url: url || nativeMeetingUrl,
+          recordingUrl: recordingUrl || "",
+        });
+      return { ...result, roomName, url: url || nativeMeetingUrl };
     }
     case "session.get":
     case "session.join":
