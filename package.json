@@ -24,9 +24,12 @@
   },
   "dependencies": {
     "@google/genai": "^1.0.0",
+    "@livekit/components-react": "^2.9.26",
     "@supabase/supabase-js": "^2.116.0",
     "@vercel/analytics": "^2.0.1",
     "libphonenumber-js": "^1.13.12",
+    "livekit-client": "^2.26.2",
+    "livekit-server-sdk": "^2.20.1",
     "lucide-react": "^0.468.0",
     "motion": "^12.0.0",
     "next": "^16.0.0",

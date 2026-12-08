@@ -2,13 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import {
   CalendarDays,
+  Check,
   ChevronUp,
+  Copy,
+  Download,
   MessageCircle,
   Plus,
   PanelsTopLeft,
+  Radio,
+  Users,
+  Video,
 } from "lucide-react";
 import { useAcademy } from "@/components/academy-provider";
 import { useRecord, useRecords } from "@/lib/hooks";
@@ -20,7 +27,9 @@ import type {
   Discussion,
   Project,
   CommunityComment,
+  LiveAttendanceRecord,
   LiveSession,
+  LiveSessionAudienceType,
   PortfolioCritique,
 } from "@/lib/types";
 import {
@@ -745,11 +754,29 @@ function ProjectCritiquePanel({
   );
 }
 
+function sessionAudienceLabel(session: LiveSession): string {
+  const type =
+    session.audienceType ||
+    (session.classId && session.classId !== "all" ? "track" : "all");
+  if (type === "premium") return "Premium subscribers";
+  if (type === "free") return "Free students";
+  if (type === "track" && session.classId !== "all") {
+    return trackName(session.classId);
+  }
+  return "All students";
+}
+
 function Sessions({ user }: { user: AcademyUser }) {
+  const router = useRouter();
   const records = useRecords<LiveSession>("sessions");
   const [track, setTrack] = useState<CareerPathClassId | "all">("all");
   const [view, setView] = useState("upcoming");
   const [editing, setEditing] = useState<LiveSession | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [attendanceView, setAttendanceView] = useState<{
+    session: LiveSession;
+    records: LiveAttendanceRecord[];
+  } | null>(null);
   const action = useAction();
   const staff = user.role === "Admin" || user.role === "Instructor";
   const scopes =
@@ -758,18 +785,36 @@ function Sessions({ user }: { user: AcademyUser }) {
       : (user.instructorTrackIds ?? []);
   const [now] = useState(() => Date.now());
   const items = records.data
-    .filter(
-      (item) =>
-        (track === "all" || item.classId === track || item.classId === "all") &&
-        (view === "past"
-          ? Date.parse(item.endsAt) < now
-          : Date.parse(item.endsAt) >= now),
-    )
-    .sort((a, b) =>
-      view === "past"
+    .filter((item) => {
+      const matchesTrack =
+        track === "all" || item.classId === track || item.classId === "all";
+      if (!matchesTrack) return false;
+      if (item.status === "live") return view === "upcoming";
+      if (item.status === "ended") return view === "past";
+      return view === "past"
+        ? Date.parse(item.endsAt) < now
+        : Date.parse(item.endsAt) >= now;
+    })
+    .sort((a, b) => {
+      if (a.status === "live" && b.status !== "live") return -1;
+      if (b.status === "live" && a.status !== "live") return 1;
+      return view === "past"
         ? b.startsAt.localeCompare(a.startsAt)
-        : a.startsAt.localeCompare(b.startsAt),
-    );
+        : a.startsAt.localeCompare(b.startsAt);
+    });
+
+  async function copySessionLink(id: string) {
+    if (typeof window === "undefined") return;
+    const link = `${window.location.origin}/app/live/${id}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+    } catch {
+      // ignore clipboard error
+    }
+  }
+
   return (
     <>
       <div className="workspace-toolbar">
@@ -780,7 +825,7 @@ function Sessions({ user }: { user: AcademyUser }) {
             onChange={(event) => setView(event.target.value)}
             aria-label="Session period"
           >
-            <option value="upcoming">Upcoming sessions</option>
+            <option value="upcoming">Upcoming &amp; live</option>
             <option value="past">Past sessions</option>
           </select>
         </div>
@@ -793,16 +838,20 @@ function Sessions({ user }: { user: AcademyUser }) {
                 title: "",
                 description: "",
                 classId: user.role === "Admin" ? "all" : scopes[0],
+                audienceType: user.role === "Admin" ? "all" : "track",
+                notifyPush: true,
+                notifyWhatsapp: false,
                 startsAt: "",
                 endsAt: "",
-                 url: "",
-                 recordingUrl: "",
-                 host: user.name,
+                url: "",
+                recordingUrl: "",
+                host: user.name,
+                status: "scheduled",
               })
             }
           >
             <Plus size={16} />
-            Schedule a session
+            Schedule live class
           </button>
         )}
       </div>
@@ -820,11 +869,92 @@ function Sessions({ user }: { user: AcademyUser }) {
           close={() => setEditing(null)}
         />
       )}
+      {attendanceView && (
+        <section className="card">
+          <div className="workspace-toolbar">
+            <div>
+              <h2 style={{ margin: 0 }}>
+                Attendance — {attendanceView.session.title}
+              </h2>
+              <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
+                {attendanceView.records.length} attendee
+                {attendanceView.records.length === 1 ? "" : "s"} logged
+              </p>
+            </div>
+            <div className="workspace-inline">
+              {attendanceView.records.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small"
+                  onClick={() =>
+                    downloadAttendanceCsv(
+                      attendanceView.session,
+                      attendanceView.records,
+                    )
+                  }
+                >
+                  <Download size={14} />
+                  Export CSV
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                onClick={() => setAttendanceView(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+          {attendanceView.records.length === 0 ? (
+            <p className="muted" style={{ marginTop: 12 }}>
+              No attendance records logged for this session yet.
+            </p>
+          ) : (
+            <div style={{ overflowX: "auto", marginTop: 12 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+                <thead>
+                  <tr style={{ textAlign: "left", borderBottom: "1px solid #e2e8f0" }}>
+                    <th style={{ padding: "8px 10px" }}>Name</th>
+                    <th style={{ padding: "8px 10px" }}>Email</th>
+                    <th style={{ padding: "8px 10px" }}>Role</th>
+                    <th style={{ padding: "8px 10px" }}>Joined</th>
+                    <th style={{ padding: "8px 10px" }}>Time in class</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {attendanceView.records.map((rec) => (
+                    <tr key={rec.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                      <td style={{ padding: "8px 10px", fontWeight: 600 }}>
+                        {rec.userName}
+                      </td>
+                      <td style={{ padding: "8px 10px" }}>
+                        {rec.userEmail || "—"}
+                      </td>
+                      <td style={{ padding: "8px 10px" }}>{rec.role}</td>
+                      <td style={{ padding: "8px 10px" }}>
+                        {new Date(rec.joinedAt).toLocaleTimeString("en-NG", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td style={{ padding: "8px 10px" }}>
+                        {formatAttendanceDuration(rec.durationSeconds)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
       <section className="workspace-stack">
         {items.map((item) => {
           const starts = new Date(item.startsAt);
           const ends = new Date(item.endsAt);
-          const isLive = starts.valueOf() <= now && ends.valueOf() >= now;
+          const isLive = item.status === "live";
+          const isEnded = item.status === "ended";
           const canEdit =
             user.role === "Admin" ||
             (user.role === "Instructor" &&
@@ -842,8 +972,23 @@ function Sessions({ user }: { user: AcademyUser }) {
               </div>
               <div className="session-content">
                 <div className="workspace-toolbar">
-                  <span className="badge">{trackName(item.classId)}</span>
-                  {isLive && <span className="workspace-status">Live now</span>}
+                  <span className="badge">{sessionAudienceLabel(item)}</span>
+                  {isLive && (
+                    <span
+                      className="workspace-status"
+                      style={{
+                        background: "#fee2e2",
+                        color: "#b91c1c",
+                        borderColor: "#fca5a5",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <Radio size={13} />
+                      Live now
+                    </span>
+                  )}
                 </div>
                 <h3>{item.title}</h3>
                 <p className="muted">
@@ -861,25 +1006,32 @@ function Sessions({ user }: { user: AcademyUser }) {
                 </p>
                 <p>{item.description}</p>
                 <div className="workspace-inline">
+                  {!isEnded && view !== "past" && (
+                    <button
+                      className="btn btn-primary btn-small"
+                      disabled={action.busy}
+                      onClick={() => router.push(`/app/live/${item.id}`)}
+                    >
+                      {canEdit ? <Radio size={15} /> : <Video size={15} />}
+                      {canEdit
+                        ? isLive
+                          ? "Rejoin live studio"
+                          : "Open live studio"
+                        : isLive
+                          ? "Join live class"
+                          : "Open live room"}
+                    </button>
+                  )}
                   <button
-                    className="btn btn-primary btn-small"
-                    disabled={action.busy}
-                    onClick={() =>
-                      void action.run(async () => {
-                        const result = await api<{ url: string }>(
-                          view === "past"
-                            ? "session.recording"
-                            : "session.join",
-                          { id: item.id },
-                        );
-                        const destination = new URL(result.url);
-                        if (!["https:", "http:"].includes(destination.protocol))
-                          throw new Error("Invalid meeting link.");
-                        window.location.assign(destination.href);
-                      }, "Opening your session…")
-                    }
+                    className="btn btn-secondary btn-small"
+                    onClick={() => void copySessionLink(item.id)}
                   >
-                    {view === "past" ? "Watch recording" : "Join session"}
+                    {copiedId === item.id ? (
+                      <Check size={15} />
+                    ) : (
+                      <Copy size={15} />
+                    )}
+                    {copiedId === item.id ? "Link copied" : "Copy class link"}
                   </button>
                   <button
                     className="btn btn-secondary btn-small"
@@ -890,6 +1042,22 @@ function Sessions({ user }: { user: AcademyUser }) {
                   </button>
                   {canEdit && (
                     <>
+                      <button
+                        className="btn btn-secondary btn-small"
+                        disabled={action.busy}
+                        onClick={() =>
+                          void action.run(async () => {
+                            const rows = await api<LiveAttendanceRecord[]>(
+                              "live.attendance.list",
+                              { id: item.id },
+                            );
+                            setAttendanceView({ session: item, records: rows });
+                          }, "Attendance loaded.")
+                        }
+                      >
+                        <Users size={15} />
+                        Attendance
+                      </button>
                       <button
                         className="btn btn-secondary btn-small"
                         disabled={action.busy}
@@ -953,16 +1121,26 @@ function SessionEditor({
   user: AcademyUser;
   close: () => void;
 }) {
-  const [session, setSession] = useState(initial);
+  const [session, setSession] = useState<LiveSession>({
+    ...initial,
+    audienceType:
+      initial.audienceType ||
+      (initial.classId && initial.classId !== "all" ? "track" : "all"),
+    notifyPush: initial.notifyPush ?? true,
+    notifyWhatsapp: initial.notifyWhatsapp ?? false,
+  });
   const action = useAction();
   const allowed =
     user.role === "Admin"
       ? TRACKS.map((track) => track.id)
       : (user.instructorTrackIds ?? []);
+  const audienceType: LiveSessionAudienceType =
+    session.audienceType || "all";
+
   return (
     <section className="card">
       <div className="workspace-toolbar">
-        <h2>{initial.id ? "Edit session" : "Schedule a live session"}</h2>
+        <h2>{initial.id ? "Edit live class" : "Schedule a live class"}</h2>
         <button className="btn btn-secondary btn-small" onClick={close}>
           Close
         </button>
@@ -976,9 +1154,21 @@ function SessionEditor({
             const ends = new Date(session.endsAt);
             if (ends <= starts)
               throw new Error("The session must end after it starts.");
+            const resolvedClassId =
+              audienceType === "track"
+                ? session.classId === "all"
+                  ? allowed[0] || "all"
+                  : session.classId
+                : "all";
             await api("session.save", {
               session: {
                 ...session,
+                classId: resolvedClassId,
+                audienceType,
+                notifyPush: session.notifyPush ?? true,
+                notifyWhatsapp: session.notifyWhatsapp ?? false,
+                url: "",
+                recordingUrl: "",
                 startsAt: starts.toISOString(),
                 endsAt: ends.toISOString(),
               },
@@ -988,13 +1178,14 @@ function SessionEditor({
         }}
       >
         <label>
-          Session title
+          Class title
           <input
             required
             value={session.title}
             onChange={(event) =>
               setSession({ ...session, title: event.target.value })
             }
+            placeholder="e.g. Live Q&A and Portfolio Review"
           />
         </label>
         <label>
@@ -1005,6 +1196,7 @@ function SessionEditor({
             onChange={(event) =>
               setSession({ ...session, description: event.target.value })
             }
+            placeholder="What will students learn in this live class?"
           />
         </label>
         <div className="grid-2">
@@ -1031,14 +1223,57 @@ function SessionEditor({
             />
           </label>
           <label>
-            Audience
-            <TrackSelect
-              all={user.role === "Admin"}
-              allowed={allowed}
-              value={session.classId}
-              onChange={(value) => setSession({ ...session, classId: value })}
-            />
+            Email audience (notified when you go live)
+            <select
+              value={audienceType}
+              onChange={(event) => {
+                const next = event.target.value as LiveSessionAudienceType;
+                setSession({
+                  ...session,
+                  audienceType: next,
+                  classId:
+                    next === "track"
+                      ? session.classId === "all"
+                        ? allowed[0] || "all"
+                        : session.classId
+                      : "all",
+                });
+              }}
+            >
+              {user.role === "Admin" && (
+                <>
+                  <option value="all">All registered students</option>
+                  <option value="premium">Active Premium subscribers</option>
+                  <option value="free">Free-tier students</option>
+                </>
+              )}
+              <option value="track">Specific track</option>
+            </select>
           </label>
+          {audienceType === "track" ? (
+            <label>
+              Track
+              <TrackSelect
+                all={false}
+                allowed={allowed}
+                value={session.classId === "all" ? allowed[0] || "all" : session.classId}
+                onChange={(value) => setSession({ ...session, classId: value })}
+              />
+            </label>
+          ) : (
+            <label>
+              Host
+              <input
+                required
+                value={session.host}
+                onChange={(event) =>
+                  setSession({ ...session, host: event.target.value })
+                }
+              />
+            </label>
+          )}
+        </div>
+        {audienceType === "track" && (
           <label>
             Host
             <input
@@ -1049,35 +1284,80 @@ function SessionEditor({
               }
             />
           </label>
-        </div>
-        <label>
-          Meeting URL
-          <input
-            type="url"
-            required
-            value={session.url}
-            onChange={(event) =>
-              setSession({ ...session, url: event.target.value })
-            }
-            placeholder="https://…"
-          />
-        </label>
-        <label>
-          Recording URL (optional)
-          <input
-            type="url"
-            value={session.recordingUrl ?? ""}
-            onChange={(event) =>
-              setSession({ ...session, recordingUrl: event.target.value })
-            }
-            placeholder="https://…"
-          />
-          <small>Premium students can watch this from Past sessions.</small>
-        </label>
+        )}
+        <fieldset
+          style={{
+            border: "1px solid #e2e8f0",
+            borderRadius: "10px",
+            padding: "12px 14px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "8px",
+          }}
+        >
+          <legend style={{ fontSize: 13, fontWeight: 600, padding: "0 6px" }}>
+            Go-live notification channels
+          </legend>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: 13.5,
+              flexDirection: "row",
+            }}
+          >
+            <input type="checkbox" checked disabled />
+            <span>Email notification (always sent when you go live)</span>
+          </label>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: 13.5,
+              flexDirection: "row",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={session.notifyPush ?? true}
+              onChange={(e) =>
+                setSession({ ...session, notifyPush: e.target.checked })
+              }
+            />
+            <span>Web Push + in-app notification</span>
+          </label>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: 13.5,
+              flexDirection: "row",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={session.notifyWhatsapp ?? false}
+              onChange={(e) =>
+                setSession({ ...session, notifyWhatsapp: e.target.checked })
+              }
+            />
+            <span>WhatsApp broadcast alert (for opted-in students)</span>
+          </label>
+        </fieldset>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          A native live room link is created automatically on your platform (no
+          Google Meet needed). When you open the studio and click{" "}
+          <strong>Go Live &amp; Notify Students</strong>, everyone in the
+          selected audience receives your chosen notifications with the direct
+          class link.
+        </p>
         <ActionMessage action={action} />
         <div>
           <button className="btn btn-primary" disabled={action.busy}>
-            {action.busy ? "Saving…" : "Save session"}
+            {action.busy ? "Saving…" : "Save & create live link"}
           </button>
         </div>
       </form>
@@ -1116,8 +1396,8 @@ function downloadCalendar(session: LiveSession) {
     `DTSTART:${stamp(session.startsAt)}`,
     `DTEND:${stamp(session.endsAt)}`,
     `SUMMARY:${escape(session.title)}`,
-    `DESCRIPTION:${escape(`${session.description}\nHosted by ${session.host}\n${typeof window !== "undefined" ? window.location.origin : ""}/app/sessions`)}`,
-    `URL:${window.location.origin}/app/sessions`,
+    `DESCRIPTION:${escape(`${session.description}\nHosted by ${session.host}\n${typeof window !== "undefined" ? window.location.origin : ""}/app/live/${session.id}`)}`,
+    `URL:${window.location.origin}/app/live/${session.id}`,
     "END:VEVENT",
     "END:VCALENDAR",
   ].join("\r\n");
@@ -1127,6 +1407,38 @@ function downloadCalendar(session: LiveSession) {
   const link = document.createElement("a");
   link.href = url;
   link.download = `${session.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.ics`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function formatAttendanceDuration(seconds: number): string {
+  if (!seconds || seconds < 60) return "< 1 min";
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem ? `${hrs}h ${rem}m` : `${hrs}h`;
+}
+
+function downloadAttendanceCsv(
+  session: LiveSession,
+  records: LiveAttendanceRecord[],
+) {
+  const esc = (v: string) => `"${v.replaceAll('"', '""')}"`;
+  const header = ["Name", "Email", "Role", "Joined At", "Left At", "Duration (minutes)"];
+  const rows = records.map((r) => [
+    esc(r.userName),
+    esc(r.userEmail || ""),
+    esc(r.role),
+    esc(new Date(r.joinedAt).toISOString()),
+    esc(r.leftAt ? new Date(r.leftAt).toISOString() : ""),
+    String(Math.round((r.durationSeconds || 0) / 60)),
+  ]);
+  const csv = [header.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `attendance-${session.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

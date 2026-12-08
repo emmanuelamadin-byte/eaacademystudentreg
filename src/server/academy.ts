@@ -17,7 +17,19 @@ import type {
   ShopCourseProgress,
   ShopCertificate,
   VideoAd,
+  LiveSession,
 } from "@/lib/types";
+import {
+  endLiveSession,
+  getLiveKitStatus,
+  issueLiveToken,
+  listLiveAttendance,
+  recordLiveAttendanceHeartbeat,
+  recordLiveAttendanceJoin,
+  removeParticipantFromRoom,
+  setParticipantSpeakerPermission,
+  startLiveSession,
+} from "./live";
 import { calculateStreak } from "@/lib/streaks";
 import {
   actor,
@@ -1220,12 +1232,22 @@ export async function dispatch(
       const value = s.sessionSchema.parse(p.session);
       if (value.classId === "all") requireAdmin(user);
       const { url, recordingUrl, ...metadata } = value;
-      const result = await save("sessions", metadata, user, value.classId);
+      const isNew = !metadata.id;
+      const sessionPayload = {
+        ...metadata,
+        ...(isNew ? { status: "scheduled" } : {}),
+      };
+      const result = await save("sessions", sessionPayload, user, value.classId);
+      const roomName = `ea-live-${result.id}`;
+      await db()
+        .collection("sessions")
+        .doc(result.id)
+        .update({ roomName });
       await db()
         .collection("sessionLinks")
         .doc(result.id)
-        .set({ url, recordingUrl });
-      return result;
+        .set({ url: url || "", recordingUrl: recordingUrl || "" });
+      return { ...result, roomName };
     }
     case "session.get":
     case "session.join":
@@ -1234,17 +1256,120 @@ export async function dispatch(
         value = await document("sessions", id);
       if (action === "session.get")
         requireTrackStaff(user, String(value.classId));
-      else if (!hasPremium(user))
-        throw new ApiError(403, "Premium unlocks live mentor sessions.");
-      const link = await document("sessionLinks", id);
-      if (action === "session.recording" && !link.recordingUrl)
-        throw new ApiError(
-          404,
-          "A recording has not been added for this session.",
-        );
-      return action === "session.get"
-        ? { ...value, url: link.url, recordingUrl: link.recordingUrl || "" }
-        : { url: action === "session.join" ? link.url : link.recordingUrl };
+      const link = await db()
+        .collection("sessionLinks")
+        .doc(id)
+        .get()
+        .then((snap) => (snap.exists ? (snap.data() as Record<string, string>) : {}))
+        .catch(() => ({} as Record<string, string>));
+      if (action === "session.recording") {
+        if (!hasPremium(user))
+          throw new ApiError(403, "Premium unlocks session recordings.");
+        if (!link.recordingUrl)
+          throw new ApiError(
+            404,
+            "A recording has not been added for this session.",
+          );
+        return { url: link.recordingUrl };
+      }
+      if (action === "session.get") {
+        return {
+          ...value,
+          url: link.url || "",
+          recordingUrl: link.recordingUrl || "",
+        };
+      }
+      // Native live room for any logged-in student (free or paid)
+      return {
+        url: link.url || `/app/live/${id}`,
+        native: !link.url,
+        sessionId: id,
+      };
+    }
+    case "live.status": {
+      return getLiveKitStatus();
+    }
+    case "live.token": {
+      const id = parsedId(p);
+      const value = (await document("sessions", id)) as unknown as LiveSession;
+      return issueLiveToken(value, user);
+    }
+    case "live.start": {
+      const input = z
+        .object({
+          id: s.id,
+          notifyPush: z.boolean().optional(),
+          notifyWhatsapp: z.boolean().optional(),
+        })
+        .parse(p);
+      const value = (await document(
+        "sessions",
+        input.id,
+      )) as unknown as LiveSession;
+      return startLiveSession(value, user, {
+        notifyPush: input.notifyPush,
+        notifyWhatsapp: input.notifyWhatsapp,
+      });
+    }
+    case "live.end": {
+      const id = parsedId(p);
+      const value = (await document("sessions", id)) as unknown as LiveSession;
+      return endLiveSession(value, user);
+    }
+    case "live.speaker": {
+      const input = z
+        .object({
+          id: s.id,
+          participantIdentity: z.string().trim().min(1).max(200),
+          mode: z.enum(["viewer", "speaker", "cohost"]).optional(),
+          allow: z.boolean().optional(),
+        })
+        .parse(p);
+      const mode =
+        input.mode ?? (input.allow ? "speaker" : "viewer");
+      const value = (await document(
+        "sessions",
+        input.id,
+      )) as unknown as LiveSession;
+      return setParticipantSpeakerPermission(
+        value,
+        user,
+        input.participantIdentity,
+        mode,
+      );
+    }
+    case "live.remove": {
+      const input = z
+        .object({
+          id: s.id,
+          participantIdentity: z.string().trim().min(1).max(200),
+        })
+        .parse(p);
+      const value = (await document(
+        "sessions",
+        input.id,
+      )) as unknown as LiveSession;
+      return removeParticipantFromRoom(value, user, input.participantIdentity);
+    }
+    case "live.attendance.join": {
+      const id = parsedId(p);
+      const value = (await document("sessions", id)) as unknown as LiveSession;
+      return recordLiveAttendanceJoin(value, user);
+    }
+    case "live.attendance.ping": {
+      const id = parsedId(p);
+      const value = (await document("sessions", id)) as unknown as LiveSession;
+      return recordLiveAttendanceHeartbeat(value, user, false);
+    }
+    case "live.attendance.leave": {
+      const id = parsedId(p);
+      const value = (await document("sessions", id)) as unknown as LiveSession;
+      return recordLiveAttendanceHeartbeat(value, user, true);
+    }
+    case "live.attendance.list": {
+      const id = parsedId(p);
+      const value = (await document("sessions", id)) as unknown as LiveSession;
+      return listLiveAttendance(value, user);
     }
     case "session.delete": {
       const id = parsedId(p),

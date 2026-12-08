@@ -37,6 +37,9 @@ const AIMentor = dynamic(
 const AdStudio = dynamic(() => import("@/features/ad-studio"), {
   loading: Loading,
 });
+const LiveRoom = dynamic(() => import("@/features/live-room"), {
+  loading: Loading,
+});
 export default function Page({
   params,
 }: {
@@ -87,6 +90,7 @@ export default function Page({
     );
   if (["community", "showcase", "sessions"].includes(section))
     return <Community section={section} id={id} />;
+  if (section === "live") return <LiveRoom sessionId={id} />;
   if (section === "ai") return <AIMentor />;
   if (section === "shop-studio") {
     if (user?.role !== "Admin") {

@@ -172,16 +172,40 @@ export interface PortfolioCritique {
   feedback?: string;
   reviewedBy?: string;
 }
+export type LiveSessionStatus = "scheduled" | "live" | "ended";
+export type LiveSessionAudienceType = "all" | "premium" | "free" | "track";
+
 export interface LiveSession {
   id: string;
   title: string;
   description: string;
   classId: CareerPathClassId | "all";
+  audienceType?: LiveSessionAudienceType;
+  notifyPush?: boolean;
+  notifyWhatsapp?: boolean;
   startsAt: string;
   endsAt: string;
-  url: string;
+  url?: string;
   recordingUrl?: string;
   host: string;
+  roomName?: string;
+  status?: LiveSessionStatus;
+  liveStartedAt?: string | null;
+  endedAt?: string | null;
+  liveNotifiedAt?: string | null;
+}
+
+export interface LiveAttendanceRecord {
+  id: string;
+  sessionId: string;
+  userId: string;
+  userName: string;
+  userEmail?: string | null;
+  role: string;
+  joinedAt: string;
+  lastSeenAt: string;
+  leftAt?: string | null;
+  durationSeconds: number;
 }
 export interface Donation {
   id: string;

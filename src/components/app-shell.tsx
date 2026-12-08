@@ -31,6 +31,7 @@ import {
   Bot,
   Tv,
   Lock,
+  Radio,
 } from "lucide-react";
 import { useAcademy } from "./academy-provider";
 import { Brand, Loading, SetupNotice } from "./ui";
@@ -40,6 +41,7 @@ import {
   isPremium,
   type AcademyNotification,
   type CourseModule,
+  type LiveSession,
 } from "@/lib/types";
 import { LearningSync } from "@/features/learning/offline";
 import { api } from "@/lib/api";
@@ -125,9 +127,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
   const userId = user?.id;
   const purchaseOnly = user?.enrollmentStatus === "purchase_only";
-  const isCoursePlayer = /^\/app\/(learn-course|lesson)\/[^/]+/.test(pathname);
+  const isCoursePlayer = /^\/app\/(learn-course|lesson|live)\/[^/]+/.test(
+    pathname,
+  );
   const buyerRoute =
-    /^\/app\/(library|learn-course|account|billing|membership)(\/|$)/.test(
+    /^\/app\/(library|learn-course|live|sessions|account|billing|membership)(\/|$)/.test(
       pathname,
     );
   const validPrimaryTrack =
@@ -157,6 +161,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     ],
     !!user,
   );
+  const { data: liveNowSessions } = useRecords<LiveSession>(
+    "sessions",
+    [["status", "==", "live"]],
+    !!user,
+  );
+  const activeLiveSession = useMemo(() => {
+    if (!liveNowSessions.length) return null;
+    return [...liveNowSessions].sort((a, b) =>
+      (b.liveStartedAt || b.startsAt).localeCompare(
+        a.liveStartedAt || a.startsAt,
+      ),
+    )[0];
+  }, [liveNowSessions]);
   const { data: publishedModules } = useRecords<CourseModule>(
     "modules",
     [["published", "==", true]],
@@ -662,6 +679,83 @@ export function AppShell({ children }: { children: ReactNode }) {
                 })()}
               </div>
             )}
+          </div>
+        )}
+        {!isCoursePlayer && activeLiveSession && (
+          <div
+            role="status"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+              flexWrap: "wrap",
+              padding: "10px 20px",
+              background: "linear-gradient(90deg, #991b1b 0%, #b91c1c 45%, #002751 100%)",
+              color: "#ffffff",
+              fontSize: "13.5px",
+              borderBottom: "1px solid rgba(255,255,255,0.16)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                minWidth: 0,
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "3px 9px",
+                  borderRadius: "999px",
+                  background: "rgba(255,255,255,0.18)",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  letterSpacing: "0.05em",
+                  textTransform: "uppercase",
+                  flexShrink: 0,
+                }}
+              >
+                <Radio size={13} />
+                Live now
+              </span>
+              <span
+                style={{
+                  fontWeight: 600,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {activeLiveSession.title}
+              </span>
+              <span style={{ opacity: 0.85, fontSize: "12.5px" }}>
+                · Hosted by {activeLiveSession.host}
+              </span>
+            </div>
+            <Link
+              href={`/app/live/${activeLiveSession.id}`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "6px 14px",
+                borderRadius: "999px",
+                background: "#ffffff",
+                color: "#991b1b",
+                fontWeight: 700,
+                fontSize: "12.5px",
+                textDecoration: "none",
+                flexShrink: 0,
+              }}
+            >
+              {user.role === "Admin" ? "Open live studio" : "Join live class"}
+              <ArrowUpRight size={14} />
+            </Link>
           </div>
         )}
         <main
