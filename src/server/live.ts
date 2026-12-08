@@ -24,7 +24,10 @@ import type {
 export type ParticipantStageMode = "viewer" | "speaker" | "cohost";
 
 function getLiveKitConfig() {
-  const serverUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL?.trim() || "";
+  const serverUrl =
+    process.env.NEXT_PUBLIC_LIVEKIT_URL?.trim() ||
+    process.env.LIVEKIT_URL?.trim() ||
+    "";
   const apiKey = process.env.LIVEKIT_API_KEY?.trim() || "";
   const apiSecret = process.env.LIVEKIT_API_SECRET?.trim() || "";
   return {
@@ -38,9 +41,17 @@ function getLiveKitConfig() {
 function requireLiveKitConfig() {
   const cfg = getLiveKitConfig();
   if (!cfg.configured) {
+    console.error(
+      "LiveKit configuration missing on server:",
+      {
+        hasUrl: Boolean(cfg.serverUrl),
+        hasKey: Boolean(cfg.apiKey),
+        hasSecret: Boolean(cfg.apiSecret),
+      },
+    );
     throw new ApiError(
       503,
-      "Live streaming is not configured yet. Add NEXT_PUBLIC_LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET in your environment variables.",
+      "The live classroom service is currently unavailable. Please try again in a moment.",
     );
   }
   return cfg;
@@ -175,7 +186,8 @@ export async function startLiveSession(
     .eq("id", session.id);
 
   if (updateError) {
-    throw new ApiError(500, `Could not mark session live: ${updateError.message}`);
+    console.error("Failed to mark live session active:", updateError.message);
+    throw new ApiError(500, "Could not start the live session. Please try again.");
   }
 
   // Atomically claim the one-time "I'm live!" notification slot
@@ -304,7 +316,8 @@ export async function endLiveSession(session: LiveSession, user: AcademyUser) {
     .eq("id", session.id);
 
   if (updateError) {
-    throw new ApiError(500, `Could not end live session: ${updateError.message}`);
+    console.error("Failed to end live session:", updateError.message);
+    throw new ApiError(500, "Could not end the live session. Please try again.");
   }
 
   // Close the LiveKit room so all participants disconnect gracefully
@@ -515,7 +528,8 @@ export async function listLiveAttendance(
     .order("joined_at", { ascending: true });
 
   if (error) {
-    throw new ApiError(500, `Could not load attendance: ${error.message}`);
+    console.error("Failed to load live attendance:", error.message);
+    throw new ApiError(500, "Could not load session attendance right now.");
   }
 
   return (data || []).map((row) => ({
