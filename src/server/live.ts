@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import {
   AccessToken,
   RoomServiceClient,
@@ -223,24 +224,39 @@ export async function startLiveSession(
         actionPath: `/app/live/${session.id}`,
       });
 
-      let processedCount = 0;
+      // Drain queued email/WhatsApp deliveries in the background right after responding
+      // so the host enters the live room immediately while all students are notified.
+      const drainQueue = async () => {
+        const deadline = Date.now() + 45_000;
+        let batches = 0;
+        while (Date.now() < deadline && batches < 20) {
+          batches += 1;
+          try {
+            const res = await processMessageQueue(100);
+            const processed =
+              typeof res === "object" && res !== null && "processed" in res
+                ? Number((res as { processed?: number }).processed || 0)
+                : 0;
+            if (processed < 100) break;
+          } catch (queueErr) {
+            console.warn("Background live notification batch warning:", queueErr);
+            break;
+          }
+        }
+      };
+
       try {
-        const queueResult = await processMessageQueue(100);
-        processedCount =
-          typeof queueResult === "object" &&
-          queueResult !== null &&
-          "sent" in queueResult
-            ? Number((queueResult as { sent?: number }).sent || 0)
-            : 0;
-      } catch (queueErr) {
-        console.warn("Immediate live email queue processing warning:", queueErr);
+        after(drainQueue);
+      } catch {
+        // Fallback outside Next.js request scope (e.g. unit tests)
+        void drainQueue();
       }
 
       notificationResult = {
         triggered: true,
         recipients: broadcast.recipients,
         queued: broadcast.queued,
-        processed: processedCount,
+        processed: 0,
         channels,
       };
     } catch (notifyErr) {
