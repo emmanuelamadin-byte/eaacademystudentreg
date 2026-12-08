@@ -173,7 +173,12 @@ export interface PortfolioCritique {
   reviewedBy?: string;
 }
 export type LiveSessionStatus = "scheduled" | "live" | "ended";
-export type LiveSessionAudienceType = "all" | "premium" | "free" | "track";
+export type LiveSessionAudienceType =
+  | "all"
+  | "premium"
+  | "free"
+  | "track"
+  | "private";
 
 export interface LiveSession {
   id: string;

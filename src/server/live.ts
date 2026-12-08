@@ -96,13 +96,15 @@ export async function issueLiveToken(session: LiveSession, user: AcademyUser) {
     throw new ApiError(410, "This live class has already ended.");
   }
 
+  const isPrivate = session.audienceType === "private";
   const roomName = resolveRoomName(session);
   const at = new AccessToken(apiKey, apiSecret, {
     identity: user.id,
     name: user.name || user.email || "Student",
     ttl: "6h",
     metadata: JSON.stringify({
-      role: isHost ? "host" : "student",
+      role: isHost ? "host" : isPrivate ? "cohost" : "student",
+      stageMode: isHost ? "host" : isPrivate ? "cohost" : "viewer",
       name: user.name || user.email || "Student",
       userId: user.id,
     }),
@@ -113,7 +115,7 @@ export async function issueLiveToken(session: LiveSession, user: AcademyUser) {
     room: roomName,
     canSubscribe: true,
     canPublishData: true,
-    canPublish: isHost,
+    canPublish: isHost || isPrivate,
     roomAdmin: isHost,
     roomCreate: isHost,
   });
@@ -166,10 +168,13 @@ export async function startLiveSession(
   }
   requireLiveKitConfig();
 
+  const isPrivate = session.audienceType === "private";
   const roomName = resolveRoomName(session);
   const nowIso = new Date().toISOString();
-  const usePush = options?.notifyPush ?? session.notifyPush ?? true;
-  const useWhatsapp = options?.notifyWhatsapp ?? session.notifyWhatsapp ?? false;
+  const usePush = isPrivate ? false : (options?.notifyPush ?? session.notifyPush ?? true);
+  const useWhatsapp = isPrivate
+    ? false
+    : (options?.notifyWhatsapp ?? session.notifyWhatsapp ?? false);
 
   // Mark session live in DB
   const { error: updateError } = await adminClient()
@@ -188,6 +193,23 @@ export async function startLiveSession(
   if (updateError) {
     console.error("Failed to mark live session active:", updateError.message);
     throw new ApiError(500, "Could not start the live session. Please try again.");
+  }
+
+  // Private 1-on-1 / invite-only links never send broadcast notifications
+  if (isPrivate) {
+    return {
+      id: session.id,
+      roomName,
+      status: "live" as const,
+      liveStartedAt: session.liveStartedAt || nowIso,
+      notification: {
+        triggered: false,
+        recipients: 0,
+        queued: 0,
+        processed: 0,
+        channels: [] as MessageChannel[],
+      },
+    };
   }
 
   // Atomically claim the one-time "I'm live!" notification slot

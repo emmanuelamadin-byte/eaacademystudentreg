@@ -28,7 +28,7 @@ begin
   ) then
     alter table public.live_sessions
       add constraint live_sessions_audience_type_check
-      check (audience_type in ('all', 'premium', 'free', 'track'));
+      check (audience_type in ('all', 'premium', 'free', 'track', 'private'));
   end if;
 end $$;
 

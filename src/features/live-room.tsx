@@ -198,6 +198,7 @@ function playGentleChime() {
 
 function audienceSummary(session: LiveSession): string {
   const type = session.audienceType || (session.classId !== "all" ? "track" : "all");
+  if (type === "private") return "Private link (invite-only)";
   if (type === "premium") return "Active Premium subscribers";
   if (type === "free") return "Free-tier students";
   if (type === "track" && session.classId !== "all") {
@@ -521,6 +522,7 @@ export default function LiveRoomPage({ sessionId }: { sessionId?: string }) {
   }
 
   const status = session.status || "scheduled";
+  const isPrivate = session.audienceType === "private";
   const isLive = status === "live";
   const isEnded = status === "ended";
   const startsDate = new Date(session.startsAt);
@@ -617,9 +619,18 @@ export default function LiveRoomPage({ sessionId }: { sessionId?: string }) {
                         : `Waiting for ${session.host} to go live`}
                   </strong>
                   <span style={{ maxWidth: 360, fontSize: 13 }}>
-                    You will join in watch-only mode with live chat. Use{" "}
-                    <strong style={{ color: "#e8eaed" }}>Raise Hand</strong> inside
-                    the room whenever you want to speak.
+                    {isPrivate ? (
+                      <>
+                        This is a <strong style={{ color: "#e8eaed" }}>private 1-on-1 session</strong>.
+                        Your microphone and camera controls will be ready once you enter.
+                      </>
+                    ) : (
+                      <>
+                        You will join in watch-only mode with live chat. Use{" "}
+                        <strong style={{ color: "#e8eaed" }}>Raise Hand</strong> inside
+                        the room whenever you want to speak.
+                      </>
+                    )}
                   </span>
                 </div>
               )}
@@ -723,7 +734,14 @@ export default function LiveRoomPage({ sessionId }: { sessionId?: string }) {
 
             {isHost && (
               <div className="meet-audience-note">
-                {session.liveNotifiedAt ? (
+                {isPrivate ? (
+                  <>
+                    <strong>Private invite-only room</strong> — no students will
+                    be notified and this session will stay hidden from the
+                    student portal. Use <strong>Copy class link</strong> to
+                    invite your student directly.
+                  </>
+                ) : session.liveNotifiedAt ? (
                   <>
                     <strong>Live alert already sent</strong> to{" "}
                     <strong>{audienceSummary(session)}</strong>. Rejoining will
@@ -773,9 +791,13 @@ export default function LiveRoomPage({ sessionId }: { sessionId?: string }) {
                 <Radio size={18} />
                 {busy
                   ? "Starting live room…"
-                  : isLive
-                    ? "Rejoin live room"
-                    : "Go Live & Notify Students"}
+                  : isPrivate
+                    ? isLive
+                      ? "Rejoin private room"
+                      : "Start private room"
+                    : isLive
+                      ? "Rejoin live room"
+                      : "Go Live & Notify Students"}
               </button>
             ) : (
               <button

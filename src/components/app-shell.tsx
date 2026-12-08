@@ -168,8 +168,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     !!user,
   );
   const activeLiveSession = useMemo(() => {
-    if (!liveNowSessions.length) return null;
-    return [...liveNowSessions].sort((a, b) =>
+    const publicLive = liveNowSessions.filter(
+      (s) => s.audienceType !== "private",
+    );
+    if (!publicLive.length) return null;
+    return [...publicLive].sort((a, b) =>
       (b.liveStartedAt || b.startsAt).localeCompare(
         a.liveStartedAt || a.startsAt,
       ),

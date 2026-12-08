@@ -758,6 +758,7 @@ function sessionAudienceLabel(session: LiveSession): string {
   const type =
     session.audienceType ||
     (session.classId && session.classId !== "all" ? "track" : "all");
+  if (type === "private") return "Private link (invite-only)";
   if (type === "premium") return "Premium subscribers";
   if (type === "free") return "Free students";
   if (type === "track" && session.classId !== "all") {
@@ -786,6 +787,8 @@ function Sessions({ user }: { user: AcademyUser }) {
   const [now] = useState(() => Date.now());
   const items = records.data
     .filter((item) => {
+      // Private invite-only links are hidden from the public student list
+      if (item.audienceType === "private" && !staff) return false;
       const matchesTrack =
         track === "all" || item.classId === track || item.classId === "all";
       if (!matchesTrack) return false;
@@ -1238,6 +1241,9 @@ function SessionEditor({
                 </>
               )}
               <option value="track">Specific track</option>
+              <option value="private">
+                Private link (invite-only — no notifications)
+              </option>
             </select>
           </label>
           {audienceType === "track" ? (
@@ -1275,75 +1281,97 @@ function SessionEditor({
             />
           </label>
         )}
-        <fieldset
-          style={{
-            border: "1px solid #e2e8f0",
-            borderRadius: "10px",
-            padding: "12px 14px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-          }}
-        >
-          <legend style={{ fontSize: 13, fontWeight: 600, padding: "0 6px" }}>
-            Go-live notification channels
-          </legend>
-          <label
+        {audienceType === "private" ? (
+          <p
+            className="muted"
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: 13.5,
-              flexDirection: "row",
+              margin: 0,
+              fontSize: 13,
+              padding: "10px 12px",
+              borderRadius: "10px",
+              background: "#f8fafc",
+              border: "1px solid #e2e8f0",
             }}
           >
-            <input type="checkbox" checked disabled />
-            <span>Email notification (always sent when you go live)</span>
-          </label>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: 13.5,
-              flexDirection: "row",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={session.notifyPush ?? true}
-              onChange={(e) =>
-                setSession({ ...session, notifyPush: e.target.checked })
-              }
-            />
-            <span>Web Push + in-app notification</span>
-          </label>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: 13.5,
-              flexDirection: "row",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={session.notifyWhatsapp ?? false}
-              onChange={(e) =>
-                setSession({ ...session, notifyWhatsapp: e.target.checked })
-              }
-            />
-            <span>WhatsApp broadcast alert (for opted-in students)</span>
-          </label>
-        </fieldset>
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          A native live room link is created automatically on your platform (no
-          Google Meet needed). When you open the studio and click{" "}
-          <strong>Go Live &amp; Notify Students</strong>, everyone in the
-          selected audience receives your chosen notifications with the direct
-          class link.
-        </p>
+            <strong>Private invite-only link:</strong> This room is hidden from
+            the student portal and sends <strong>zero notifications</strong>{" "}
+            when you go live. Copy the link after saving and send it directly to
+            your invited student (their mic &amp; camera will be enabled for a
+            1-on-1 call).
+          </p>
+        ) : (
+          <>
+            <fieldset
+              style={{
+                border: "1px solid #e2e8f0",
+                borderRadius: "10px",
+                padding: "12px 14px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              }}
+            >
+              <legend style={{ fontSize: 13, fontWeight: 600, padding: "0 6px" }}>
+                Go-live notification channels
+              </legend>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: 13.5,
+                  flexDirection: "row",
+                }}
+              >
+                <input type="checkbox" checked disabled />
+                <span>Email notification (always sent when you go live)</span>
+              </label>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: 13.5,
+                  flexDirection: "row",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={session.notifyPush ?? true}
+                  onChange={(e) =>
+                    setSession({ ...session, notifyPush: e.target.checked })
+                  }
+                />
+                <span>Web Push + in-app notification</span>
+              </label>
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: 13.5,
+                  flexDirection: "row",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={session.notifyWhatsapp ?? false}
+                  onChange={(e) =>
+                    setSession({ ...session, notifyWhatsapp: e.target.checked })
+                  }
+                />
+                <span>WhatsApp broadcast alert (for opted-in students)</span>
+              </label>
+            </fieldset>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              A native live room link is created automatically on your platform (no
+              Google Meet needed). When you open the studio and click{" "}
+              <strong>Go Live &amp; Notify Students</strong>, everyone in the
+              selected audience receives your chosen notifications with the direct
+              class link.
+            </p>
+          </>
+        )}
         <ActionMessage action={action} />
         <div>
           <button className="btn btn-primary" disabled={action.busy}>

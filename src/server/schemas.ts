@@ -160,7 +160,9 @@ export const sessionSchema = z
     title: short,
     description: z.string().max(5000),
     classId: audience,
-    audienceType: z.enum(["all", "premium", "free", "track"]).default("all"),
+    audienceType: z
+      .enum(["all", "premium", "free", "track", "private"])
+      .default("all"),
     notifyPush: z.boolean().default(true),
     notifyWhatsapp: z.boolean().default(false),
     startsAt: date,
