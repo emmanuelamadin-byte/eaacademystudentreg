@@ -621,8 +621,10 @@ export default function LiveRoomPage({ sessionId }: { sessionId?: string }) {
                   <span style={{ maxWidth: 360, fontSize: 13 }}>
                     {isPrivate ? (
                       <>
-                        This is a <strong style={{ color: "#e8eaed" }}>private 1-on-1 session</strong>.
-                        Your microphone and camera controls will be ready once you enter.
+                        This is a <strong style={{ color: "#e8eaed" }}>private invite-only session</strong>.
+                        You will join in watch-only mode — use{" "}
+                        <strong style={{ color: "#e8eaed" }}>Raise Hand</strong> or
+                        wait for the host to enable your mic or camera.
                       </>
                     ) : (
                       <>

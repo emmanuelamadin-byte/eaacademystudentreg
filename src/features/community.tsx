@@ -1296,8 +1296,8 @@ function SessionEditor({
             <strong>Private invite-only link:</strong> This room is hidden from
             the student portal and sends <strong>zero notifications</strong>{" "}
             when you go live. Copy the link after saving and send it directly to
-            your invited student (their mic &amp; camera will be enabled for a
-            1-on-1 call).
+            whoever you want to invite — guests start in watch-only mode until
+            you grant them mic or camera access.
           </p>
         ) : (
           <>

@@ -96,15 +96,14 @@ export async function issueLiveToken(session: LiveSession, user: AcademyUser) {
     throw new ApiError(410, "This live class has already ended.");
   }
 
-  const isPrivate = session.audienceType === "private";
   const roomName = resolveRoomName(session);
   const at = new AccessToken(apiKey, apiSecret, {
     identity: user.id,
     name: user.name || user.email || "Student",
     ttl: "6h",
     metadata: JSON.stringify({
-      role: isHost ? "host" : isPrivate ? "cohost" : "student",
-      stageMode: isHost ? "host" : isPrivate ? "cohost" : "viewer",
+      role: isHost ? "host" : "student",
+      stageMode: isHost ? "host" : "viewer",
       name: user.name || user.email || "Student",
       userId: user.id,
     }),
@@ -115,7 +114,7 @@ export async function issueLiveToken(session: LiveSession, user: AcademyUser) {
     room: roomName,
     canSubscribe: true,
     canPublishData: true,
-    canPublish: isHost || isPrivate,
+    canPublish: isHost,
     roomAdmin: isHost,
     roomCreate: isHost,
   });
