@@ -1256,7 +1256,7 @@ export async function dispatch(
         .doc(result.id)
         .set({
           url: url || nativeMeetingUrl,
-          recordingUrl: recordingUrl || "",
+          recordingUrl: recordingUrl || null,
         });
       return { ...result, roomName, url: url || nativeMeetingUrl };
     }
