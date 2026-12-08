@@ -19,9 +19,11 @@ import {
   Hand,
   HelpCircle,
   Lock,
+  Maximize2,
   MessageSquare,
   Mic,
   MicOff,
+  Minimize2,
   MonitorUp,
   PhoneOff,
   Pin,
@@ -870,6 +872,8 @@ function MeetStage({
   const [activeVideoId, setActiveVideoId] = useState(initialVideoId);
   const [activeAudioId, setActiveAudioId] = useState(initialAudioId);
   const [ending, setEnding] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
   );
@@ -907,6 +911,35 @@ function MeetStage({
       void api("live.attendance.leave", { id: session.id }).catch(() => {});
     };
   }, [session.id]);
+
+  // Track browser fullscreen state
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  async function toggleFullscreen() {
+    if (typeof document === "undefined") return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (shellRef.current?.requestFullscreen) {
+        await shellRef.current.requestFullscreen();
+      } else {
+        // iOS Safari fallback: trigger native fullscreen on the active video element
+        const videoEl = shellRef.current?.querySelector("video") as
+          | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
+          | null;
+        if (videoEl?.webkitEnterFullscreen) {
+          videoEl.webkitEnterFullscreen();
+        }
+      }
+    } catch {
+      // ignore fullscreen errors
+    }
+  }
 
   // Live clock in bottom-left like Google Meet
   useEffect(() => {
@@ -1404,7 +1437,38 @@ function MeetStage({
     : undefined;
 
   return (
-    <div className="meet-room-shell">
+    <div ref={shellRef} className="meet-room-shell">
+      {/* Compact Mobile Top Header (shown on phones & tablets) */}
+      <div className="meet-mobile-topbar">
+        <div className="meet-mobile-topbar-left">
+          <span className="meet-live-pill is-live" style={{ padding: "3px 8px", fontSize: 10.5 }}>
+            <span className="meet-pulse-dot" />
+            Live
+          </span>
+          <span className="meet-mobile-topbar-title">{session.title}</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          <button
+            type="button"
+            className="meet-secondary-btn"
+            style={{ padding: "5px 9px", fontSize: 11.5 }}
+            onClick={() => void onCopyLink()}
+          >
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            <span>{copied ? "Copied" : "Link"}</span>
+          </button>
+          <button
+            type="button"
+            className="meet-secondary-btn"
+            style={{ padding: "5px 8px" }}
+            onClick={() => void toggleFullscreen()}
+            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          >
+            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
+        </div>
+      </div>
+
       <div className="meet-room-body">
         {toast && (
           <div className="meet-toast" role="status">
@@ -2328,6 +2392,16 @@ function MeetStage({
                 ? raisedHandList.length
                 : participants.length}
             </span>
+          </button>
+
+          <button
+            type="button"
+            className="meet-circle-btn"
+            onClick={() => void toggleFullscreen()}
+            title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+            aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          >
+            {isFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
           </button>
         </div>
       </footer>

@@ -3,13 +3,21 @@
 .meet-root {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 9999;
   background: #202124;
   color: #e8eaed;
   display: flex;
   flex-direction: column;
   font-family: inherit;
   overflow: hidden;
+  padding-top: env(safe-area-inset-top);
+}
+
+.meet-mobile-topbar {
+  display: none;
 }
 
 .meet-root * {
@@ -1098,13 +1106,14 @@
 
 /* Google Meet Bottom Control Bar */
 .meet-controls-bar {
-  height: 78px;
-  padding: 0 20px;
+  min-height: 76px;
+  padding: 10px 20px max(12px, env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
   background: #202124;
+  flex-shrink: 0;
 }
 
 .meet-controls-left {
@@ -1299,21 +1308,113 @@
 
   .meet-drawer {
     position: absolute;
-    inset: 12px;
+    inset: 10px;
     width: auto;
     z-index: 30;
   }
 
-  .meet-controls-bar {
-    grid-template-columns: auto 1fr auto;
-    padding: 0 12px;
+  .meet-mobile-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px 4px;
+    background: #202124;
+    flex-shrink: 0;
   }
 
-  .meet-room-title {
+  .meet-mobile-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .meet-mobile-topbar-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #fff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meet-room-body {
+    padding: 8px 10px 0;
+  }
+
+  .meet-controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 68px;
+    padding: 8px 10px max(12px, env(safe-area-inset-bottom));
+    overflow-x: auto;
+  }
+
+  .meet-controls-left {
     display: none;
   }
 
+  .meet-controls-center {
+    gap: 7px;
+    flex-shrink: 0;
+  }
+
+  .meet-controls-right {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .meet-circle-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .meet-circle-btn.is-hangup {
+    width: 48px;
+  }
+
+  .meet-split-caret {
+    height: 40px;
+    width: 20px;
+  }
+
+  .meet-stage-grid {
+    grid-template-columns: 1fr;
+  }
+
   .meet-pip-tile {
-    width: 136px;
+    width: 120px;
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .meet-pinned-card {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .meet-mobile-topbar {
+    padding: 4px 12px 2px;
+  }
+
+  .meet-room-body {
+    padding: 4px 10px 0;
+  }
+
+  .meet-controls-bar {
+    min-height: 54px;
+    padding: 6px 12px max(6px, env(safe-area-inset-bottom));
+  }
+
+  .meet-circle-btn {
+    width: 38px;
+    height: 38px;
   }
 }

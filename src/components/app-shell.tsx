@@ -127,6 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
   const userId = user?.id;
   const purchaseOnly = user?.enrollmentStatus === "purchase_only";
+  const isLiveRoom = /^\/app\/live\/[^/]+/.test(pathname);
   const isCoursePlayer = /^\/app\/(learn-course|lesson|live)\/[^/]+/.test(
     pathname,
   );
@@ -339,6 +340,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {pathname === href && !pro && <span className="active-dot" />}
       </Link>
     ));
+  }
+  if (isLiveRoom) {
+    return <>{children}</>;
   }
   return (
     <div className="app-layout">
