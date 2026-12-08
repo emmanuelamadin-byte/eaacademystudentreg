@@ -298,6 +298,7 @@ export async function endLiveSession(session: LiveSession, user: AcademyUser) {
     .update({
       status: "ended",
       ended_at: nowIso,
+      live_notified_at: null,
       updated_at: nowIso,
     })
     .eq("id", session.id);

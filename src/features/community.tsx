@@ -789,11 +789,9 @@ function Sessions({ user }: { user: AcademyUser }) {
       const matchesTrack =
         track === "all" || item.classId === track || item.classId === "all";
       if (!matchesTrack) return false;
-      if (item.status === "live") return view === "upcoming";
       if (item.status === "ended") return view === "past";
-      return view === "past"
-        ? Date.parse(item.endsAt) < now
-        : Date.parse(item.endsAt) >= now;
+      // Scheduled and live links stay active in Upcoming & Live until the host ends them
+      return view === "upcoming";
     })
     .sort((a, b) => {
       if (a.status === "live" && b.status !== "live") return -1;
@@ -952,7 +950,6 @@ function Sessions({ user }: { user: AcademyUser }) {
       <section className="workspace-stack">
         {items.map((item) => {
           const starts = new Date(item.startsAt);
-          const ends = new Date(item.endsAt);
           const isLive = item.status === "live";
           const isEnded = item.status === "ended";
           const canEdit =
@@ -992,21 +989,17 @@ function Sessions({ user }: { user: AcademyUser }) {
                 </div>
                 <h3>{item.title}</h3>
                 <p className="muted">
+                  Starts{" "}
                   {starts.toLocaleTimeString("en-NG", {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}{" "}
-                  –{" "}
-                  {ends.toLocaleTimeString("en-NG", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}{" "}
                   ({Intl.DateTimeFormat().resolvedOptions().timeZone}) · Hosted
-                  by {item.host}
+                  by {item.host} · Reusable live link
                 </p>
                 <p>{item.description}</p>
                 <div className="workspace-inline">
-                  {!isEnded && view !== "past" && (
+                  {(canEdit || !isEnded) && (
                     <button
                       className="btn btn-primary btn-small"
                       disabled={action.busy}
@@ -1016,7 +1009,9 @@ function Sessions({ user }: { user: AcademyUser }) {
                       {canEdit
                         ? isLive
                           ? "Rejoin live studio"
-                          : "Open live studio"
+                          : isEnded
+                            ? "Reopen live studio"
+                            : "Open live studio"
                         : isLive
                           ? "Join live class"
                           : "Open live room"}
@@ -1151,9 +1146,11 @@ function SessionEditor({
           event.preventDefault();
           void action.run(async () => {
             const starts = new Date(session.startsAt);
-            const ends = new Date(session.endsAt);
-            if (ends <= starts)
-              throw new Error("The session must end after it starts.");
+            if (Number.isNaN(starts.valueOf())) {
+              throw new Error("Pick a valid start date and time.");
+            }
+            // No automatic stream cutoff — store a 2-hour default calendar duration
+            const ends = new Date(starts.valueOf() + 2 * 60 * 60 * 1000);
             const resolvedClassId =
               audienceType === "track"
                 ? session.classId === "all"
@@ -1210,17 +1207,10 @@ function SessionEditor({
                 setSession({ ...session, startsAt: event.target.value })
               }
             />
-          </label>
-          <label>
-            Ends (your local time)
-            <input
-              required
-              type="datetime-local"
-              value={toLocalDate(session.endsAt)}
-              onChange={(event) =>
-                setSession({ ...session, endsAt: event.target.value })
-              }
-            />
+            <small className="muted">
+              No automatic cutoff — your link stays active for as long as you
+              stream and can be reused anytime.
+            </small>
           </label>
           <label>
             Email audience (notified when you go live)

@@ -709,15 +709,12 @@ export default function LiveRoomPage({ sessionId }: { sessionId?: string }) {
               <div className="meet-lobby-meta-row">
                 <Clock size={15} />
                 <span>
+                  Starts{" "}
                   {startsDate.toLocaleTimeString("en-NG", {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}{" "}
-                  –{" "}
-                  {new Date(session.endsAt).toLocaleTimeString("en-NG", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  · Link stays active anytime
                 </span>
               </div>
             </div>
@@ -1344,7 +1341,7 @@ function MeetStage({
   async function handleLeaveOrEnd() {
     if (isHost) {
       const endForAll = window.confirm(
-        "End this live stream for everyone?\n\nClick OK to end the class for all students, or Cancel to stay in the room.",
+        "End this live stream for everyone?\n\nStudents will be disconnected, and you can reuse this exact link anytime you want to go live again.",
       );
       if (!endForAll) return;
       setEnding(true);
