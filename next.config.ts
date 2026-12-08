@@ -5,7 +5,7 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.paystack.co https://checkout.paystack.com https://connect.facebook.net https://graph.facebook.com https://analytics.tiktok.com https://business-api.tiktok.com https://va.vercel-scripts.com https://vitals.vercel-insights.com https://*.b-cdn.net https://video.bunnycdn.com https://*.mediadelivery.net",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.livekit.cloud wss://*.livekit.cloud https://api.paystack.co https://checkout.paystack.com https://connect.facebook.net https://graph.facebook.com https://analytics.tiktok.com https://business-api.tiktok.com https://va.vercel-scripts.com https://vitals.vercel-insights.com https://*.b-cdn.net https://video.bunnycdn.com https://*.mediadelivery.net",
   "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.dailymotion.com https://www.loom.com https://fast.wistia.net https://iframe.mediadelivery.net https://video.bunnycdn.com https://*.mediadelivery.net https://*.b-cdn.net https://drive.google.com https://checkout.paystack.com https://js.paystack.co",
   "media-src 'self' data: blob: https:",
   "worker-src 'self' blob:",
@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value: "camera=(self), microphone=(self), display-capture=(self), geolocation=()",
           },
           {
             key: "Strict-Transport-Security",
