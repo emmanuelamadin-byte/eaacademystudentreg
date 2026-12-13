@@ -34,8 +34,13 @@ function withLessonAutoplay(url: string): string {
   if (!url) return "";
   try {
     const parsed = new URL(url);
-    parsed.searchParams.set("autoplay", "1");
-    parsed.searchParams.set("playsinline", "1");
+    const host = parsed.hostname.toLowerCase();
+    if (host.includes("mediadelivery.net") || host.includes("bunnycdn.com")) {
+      parsed.searchParams.set("autoplay", "true");
+    } else {
+      parsed.searchParams.set("autoplay", "1");
+      parsed.searchParams.set("playsinline", "1");
+    }
     return parsed.toString();
   } catch {
     return url;
@@ -349,7 +354,11 @@ export function AdVideoPlayer({
           <iframe
             src={adPhase === "done" ? activeLessonEmbedUrl : "about:blank"}
             title={title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allow={
+              hadAd
+                ? "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                : "accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            }
             allowFullScreen
             className="classroom-player-element"
             style={{

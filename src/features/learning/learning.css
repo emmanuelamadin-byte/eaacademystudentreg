@@ -343,9 +343,12 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
 }
 .learning-surface .dashboard-aside .card {
   padding: 23px;
+  min-width: 0;
+  overflow: hidden;
 }
 .learning-surface .dashboard-aside .card > p {
   font-size: 14.5px;
@@ -376,6 +379,9 @@
   border-top: 1px solid #edf0f4;
   padding: 16px 0 0;
   margin-top: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .learning-surface .news-item small {
   font-size: 12px;
@@ -385,11 +391,15 @@
 .learning-surface .news-item h4 {
   margin: 8px 0;
   font-size: 15px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .learning-surface .news-item p {
   font-size: 14px;
   color: #334155;
   line-height: 1.7;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .learning-surface .small-dot {
   background: #e4ae76;

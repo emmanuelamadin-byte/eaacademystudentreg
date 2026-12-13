@@ -197,6 +197,8 @@ export function getVideoEmbed(rawInput: string): VideoEmbedResult {
   // 5. Bunny Stream / BunnyCDN
   // Host: iframe.mediadelivery.net or video.bunnycdn.com
   if (host.includes("mediadelivery.net") || host.includes("bunnycdn.com")) {
+    // Explicitly disable autoplay so videos only play when the viewer clicks Play
+    parsed.searchParams.set("autoplay", "false");
     return {
       embedUrl: parsed.href,
       isDirectVideo: false,
@@ -215,6 +217,8 @@ export function getVideoEmbed(rawInput: string): VideoEmbedResult {
         provider: "wistia",
       };
     }
+    parsed.searchParams.delete("autoPlay");
+    parsed.searchParams.delete("autoplay");
     return {
       embedUrl: parsed.href,
       isDirectVideo: false,
@@ -244,6 +248,12 @@ export function getVideoEmbed(rawInput: string): VideoEmbedResult {
   // 8. Generic HTTPS Fallback
   // If it is a valid HTTPS link, allow embedding inside iframe player so custom school players or video links work!
   if (parsed.protocol === "https:") {
+    if (
+      parsed.searchParams.get("autoplay") === "1" ||
+      parsed.searchParams.get("autoplay") === "true"
+    ) {
+      parsed.searchParams.set("autoplay", "0");
+    }
     return {
       embedUrl: parsed.href,
       isDirectVideo: false,
@@ -301,6 +311,11 @@ export function buildAdEmbedUrl(
       parsed.searchParams.set("muted", "1");
       parsed.searchParams.set("playsinline", "1");
       parsed.searchParams.set("autopause", "0");
+      return parsed.toString();
+    }
+    if (provider === "bunnystream") {
+      parsed.searchParams.set("autoplay", "true");
+      parsed.searchParams.set("muted", "true");
       return parsed.toString();
     }
     parsed.searchParams.set("autoplay", "1");

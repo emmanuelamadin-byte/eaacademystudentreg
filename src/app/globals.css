@@ -2529,15 +2529,22 @@ tr:last-child td {
 .notification-item {
   padding: 14px 0;
   border-bottom: 1px solid #e7edf2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .notification-item strong {
   font-size: 13px;
   color: #0f172a;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .notification-item p {
   font-size: 13.5px;
   margin: 5px 0;
   color: #1e293b;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .notification-item small {
   font-size: 12px;
@@ -2549,6 +2556,8 @@ tr:last-child td {
   margin-top: 7px;
   color: var(--navy);
   font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .notification-panel > .btn,
 .notification-panel > div:last-child {
